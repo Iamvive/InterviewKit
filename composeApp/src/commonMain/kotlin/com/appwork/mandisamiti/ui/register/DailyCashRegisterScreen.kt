@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -35,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,9 +50,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.appwork.mandisamiti.domain.math.MandiMathEngine
+import com.appwork.mandisamiti.domain.model.CashTransaction
 import com.appwork.mandisamiti.domain.model.PaymentMode
 import com.appwork.mandisamiti.domain.model.TransactionType
 import com.appwork.mandisamiti.ui.components.SoundboxTopBar
+import com.appwork.mandisamiti.ui.components.CashTransactionEditDialog
 import com.appwork.mandisamiti.ui.theme.MandiBackground
 import com.appwork.mandisamiti.ui.theme.MandiBorder
 import com.appwork.mandisamiti.ui.theme.MandiGreenLight
@@ -75,6 +79,13 @@ fun DailyCashRegisterScreen(
     var selectedPartyId by remember { mutableStateOf("") }
     var directAmountInput by remember { mutableStateOf("") }
     var directRemarksInput by remember { mutableStateOf("") }
+    var selectedCashTransaction by remember { mutableStateOf<CashTransaction?>(null) }
+
+    LaunchedEffect(uiState.lastUpdatedCashTransactionId) {
+        if (uiState.lastUpdatedCashTransactionId == selectedCashTransaction?.id) {
+            selectedCashTransaction = null
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -274,12 +285,28 @@ fun DailyCashRegisterScreen(
                                 }
                             }
 
-                            Text(
-                                text = "${if (isDeposit) "+" else "-"}₹${MandiMathEngine.paisaToRupeesString(item.transaction.amountPaisa)}",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isDeposit) MandiGreenPayable else MandiRedReceivable
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${if (isDeposit) "+" else "-"}₹${MandiMathEngine.paisaToRupeesString(item.transaction.amountPaisa)}",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDeposit) MandiGreenPayable else MandiRedReceivable
+                                )
+                                IconButton(
+                                    onClick = {
+                                        viewModel.clearCashTransactionEditFeedback()
+                                        selectedCashTransaction = item.transaction
+                                    },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "पर्ची संपादित करें",
+                                        tint = MandiNavy,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -365,6 +392,16 @@ fun DailyCashRegisterScreen(
                     Text("रद्द करें")
                 }
             }
+        )
+    }
+
+    selectedCashTransaction?.let { transaction ->
+        CashTransactionEditDialog(
+            transaction = transaction,
+            isSaving = uiState.isUpdatingCashTransaction,
+            error = uiState.cashTransactionEditError,
+            onDismiss = { selectedCashTransaction = null },
+            onSave = viewModel::updateCashTransaction
         )
     }
 }

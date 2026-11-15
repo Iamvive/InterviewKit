@@ -17,6 +17,7 @@ import com.appwork.mandisamiti.domain.model.PaymentMode
 import com.appwork.mandisamiti.domain.model.ShopProfile
 import com.appwork.mandisamiti.domain.model.TransactionType
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -132,5 +133,68 @@ class RepositoryTest {
         assertEquals(0, cleanSyncSummary.pendingPartiesCount)
         assertEquals(0, cleanSyncSummary.pendingDealsCount)
         assertEquals(0, cleanSyncSummary.pendingTransactionsCount)
+    }
+
+    @Test
+    fun updateCashTransactionChangesEditableFieldsAndPreservesRecordIdentity() = runTest {
+        val database = createDatabase(DriverFactory())
+        val cashRepo = OfflineFirstCashTransactionRepository(database)
+        val partyRepo = OfflineFirstPartyRepository(database)
+        val original = CashTransaction(
+            id = "tx-edit",
+            shopId = "shop-edit",
+            partyId = "party-edit",
+            dealId = "deal-linked",
+            transactionType = TransactionType.JAMA_RECEIVED,
+            amountPaisa = 25_000L,
+            paymentMode = PaymentMode.CASH,
+            transactionDate = 1_000L,
+            voiceNoteUri = "voice://original",
+            remarks = "original note",
+            createdAt = 500L,
+            updatedAt = 1_000L
+        )
+        partyRepo.saveParty(
+            Party(
+                id = original.partyId,
+                shopId = original.shopId,
+                name = "खरीदार",
+                partyType = PartyType.FARMER,
+                createdAt = 500L,
+                updatedAt = 500L
+            )
+        )
+        cashRepo.recordTransaction(original)
+        assertEquals(-25_000L, partyRepo.getPartyBalanceStream(original.partyId).first()?.balancePaisa)
+        database.appDatabaseQueries.markTransactionSynced(id = original.id)
+
+        cashRepo.updateTransaction(
+            original.copy(
+                amountPaisa = 37_500L,
+                paymentMode = PaymentMode.UPI,
+                transactionDate = 2_000L,
+                remarks = "corrected note",
+                updatedAt = 2_000L
+            )
+        )
+
+        val saved = cashRepo.getTransactionsByPartyStream(original.partyId).first().single()
+        assertEquals(37_500L, saved.amountPaisa)
+        assertEquals(PaymentMode.UPI, saved.paymentMode)
+        assertEquals(2_000L, saved.transactionDate)
+        assertEquals("corrected note", saved.remarks)
+        assertEquals("tx-edit", saved.id)
+        assertEquals("shop-edit", saved.shopId)
+        assertEquals("party-edit", saved.partyId)
+        assertEquals("deal-linked", saved.dealId)
+        assertEquals(TransactionType.JAMA_RECEIVED, saved.transactionType)
+        assertEquals("voice://original", saved.voiceNoteUri)
+        assertEquals(500L, saved.createdAt)
+        assertEquals(2_000L, saved.updatedAt)
+        assertEquals(0, saved.syncStatus)
+        assertEquals(-37_500L, partyRepo.getPartyBalanceStream(original.partyId).first()?.balancePaisa)
+
+        cashRepo.updateTransaction(original.copy(id = "tx-missing", amountPaisa = 99_900L))
+        assertEquals(1, cashRepo.getTransactionsByPartyStream(original.partyId).first().size)
     }
 }

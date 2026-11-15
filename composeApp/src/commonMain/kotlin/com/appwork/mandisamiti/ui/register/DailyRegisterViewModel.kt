@@ -39,7 +39,10 @@ data class DailyRegisterUiState(
     val todayTransactions: List<TransactionWithParty> = emptyList(),
     val availableParties: List<Party> = emptyList(),
     val isAddEntryDialogOpen: Boolean = false,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    val isUpdatingCashTransaction: Boolean = false,
+    val cashTransactionEditError: String? = null,
+    val lastUpdatedCashTransactionId: String? = null
 )
 
 sealed interface DailyRegisterEvent {
@@ -122,6 +125,36 @@ class DailyRegisterViewModel(
 
     fun closeAddEntryDialog() {
         _uiState.value = _uiState.value.copy(isAddEntryDialogOpen = false)
+    }
+
+    fun clearCashTransactionEditFeedback() {
+        _uiState.value = _uiState.value.copy(
+            cashTransactionEditError = null,
+            lastUpdatedCashTransactionId = null
+        )
+    }
+
+    fun updateCashTransaction(transaction: CashTransaction) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isUpdatingCashTransaction = true,
+                cashTransactionEditError = null,
+                lastUpdatedCashTransactionId = null
+            )
+            try {
+                cashRepository.updateTransaction(transaction)
+                _uiState.value = _uiState.value.copy(
+                    isUpdatingCashTransaction = false,
+                    cashTransactionEditError = null,
+                    lastUpdatedCashTransactionId = transaction.id
+                )
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isUpdatingCashTransaction = false,
+                    cashTransactionEditError = exception.message ?: "पर्ची में बदलाव सुरक्षित नहीं हो सका।"
+                )
+            }
+        }
     }
 
     fun recordDailyEntry(

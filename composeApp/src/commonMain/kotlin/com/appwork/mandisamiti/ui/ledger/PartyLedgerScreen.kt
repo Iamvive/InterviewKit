@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +54,9 @@ import androidx.compose.ui.unit.sp
 import com.appwork.mandisamiti.domain.math.MandiMathEngine
 import com.appwork.mandisamiti.domain.math.RuralInterestEngine
 import com.appwork.mandisamiti.domain.model.PaymentMode
+import com.appwork.mandisamiti.domain.model.CashTransaction
 import com.appwork.mandisamiti.domain.model.TransactionType
+import com.appwork.mandisamiti.ui.components.CashTransactionEditDialog
 import com.appwork.mandisamiti.ui.components.SoundboxTopBar
 import com.appwork.mandisamiti.ui.theme.MandiAccent
 import com.appwork.mandisamiti.ui.theme.MandiBackground
@@ -77,7 +81,8 @@ import com.appwork.mandisamiti.ui.theme.MandiTextSecondary
 fun PartyLedgerScreen(
     viewModel: PartyLedgerViewModel,
     onNavigateBack: () -> Unit,
-    onShareWhatsAppReceipt: (String) -> Unit
+    onShareWhatsAppReceipt: (String) -> Unit,
+    onEditDeal: (String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val party = uiState.party
@@ -88,6 +93,13 @@ fun PartyLedgerScreen(
 
     var interestRateInput by remember { mutableStateOf("1.5") }
     var interestDaysInput by remember { mutableStateOf("30") }
+    var selectedCashTransaction by remember { mutableStateOf<CashTransaction?>(null) }
+
+    LaunchedEffect(uiState.lastUpdatedCashTransactionId) {
+        if (uiState.lastUpdatedCashTransactionId == selectedCashTransaction?.id) {
+            selectedCashTransaction = null
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -259,11 +271,18 @@ fun PartyLedgerScreen(
                         is LedgerItem.DealItem -> {
                             FintechDealCard(
                                 deal = item.deal,
-                                onShareSlip = { onShareWhatsAppReceipt(item.deal.id) }
+                                onShareSlip = { onShareWhatsAppReceipt(item.deal.id) },
+                                onEdit = { onEditDeal(item.deal.id) }
                             )
                         }
                         is LedgerItem.CashItem -> {
-                            FintechCashCard(transaction = item.transaction)
+                            FintechCashCard(
+                                transaction = item.transaction,
+                                onEdit = {
+                                    viewModel.clearCashTransactionEditFeedback()
+                                    selectedCashTransaction = item.transaction
+                                }
+                            )
                         }
                     }
                 }
@@ -440,6 +459,16 @@ fun PartyLedgerScreen(
             }
         )
     }
+
+    selectedCashTransaction?.let { transaction ->
+        CashTransactionEditDialog(
+            transaction = transaction,
+            isSaving = uiState.isUpdatingCashTransaction,
+            error = uiState.cashTransactionEditError,
+            onDismiss = { selectedCashTransaction = null },
+            onSave = viewModel::updateCashTransaction
+        )
+    }
 }
 
 @Composable
@@ -480,7 +509,8 @@ private fun FintechActionButton(
 @Composable
 private fun FintechDealCard(
     deal: com.appwork.mandisamiti.domain.model.Deal,
-    onShareSlip: () -> Unit
+    onShareSlip: () -> Unit,
+    onEdit: () -> Unit
 ) {
     val shape = RoundedCornerShape(10.dp)
     Box(
@@ -515,16 +545,23 @@ private fun FintechDealCard(
                     )
                 }
 
-                IconButton(
-                    onClick = onShareSlip,
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = "पर्ची शेयर करें",
-                        tint = MandiAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
+                Row {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "पर्ची संपादित करें",
+                            tint = MandiNavy,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(onClick = onShareSlip, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "पर्ची शेयर करें",
+                            tint = MandiAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -550,7 +587,8 @@ private fun FintechDealCard(
 
 @Composable
 private fun FintechCashCard(
-    transaction: com.appwork.mandisamiti.domain.model.CashTransaction
+    transaction: CashTransaction,
+    onEdit: () -> Unit
 ) {
     val isDeposit = transaction.transactionType == TransactionType.JAMA_RECEIVED
     val shape = RoundedCornerShape(10.dp)
@@ -605,12 +643,22 @@ private fun FintechCashCard(
                 }
             }
 
-            Text(
-                text = "${if (isDeposit) "+" else "-"}₹${MandiMathEngine.paisaToRupeesString(transaction.amountPaisa)}",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isDeposit) MandiGreenPayable else MandiRedReceivable
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "${if (isDeposit) "+" else "-"}₹${MandiMathEngine.paisaToRupeesString(transaction.amountPaisa)}",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isDeposit) MandiGreenPayable else MandiRedReceivable
+                )
+                IconButton(onClick = onEdit, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "पर्ची संपादित करें",
+                        tint = MandiAccent,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
         }
     }
 }

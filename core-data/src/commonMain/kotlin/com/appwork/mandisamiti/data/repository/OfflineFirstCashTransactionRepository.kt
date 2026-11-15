@@ -54,6 +54,17 @@ class OfflineFirstCashTransactionRepository(
         )
     }
 
+    override suspend fun updateTransaction(transaction: CashTransaction) = withContext(ioDispatcher) {
+        queries.updateCashTransaction(
+            amount_paisa = transaction.amountPaisa,
+            payment_mode = transaction.paymentMode.name,
+            transaction_date = transaction.transactionDate,
+            remarks = transaction.remarks,
+            updated_at = transaction.updatedAt,
+            id = transaction.id
+        )
+    }
+
     override suspend fun deleteTransaction(transactionId: String) = withContext(ioDispatcher) {
         val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         queries.softDeleteCashTransaction(updated_at = now, id = transactionId)

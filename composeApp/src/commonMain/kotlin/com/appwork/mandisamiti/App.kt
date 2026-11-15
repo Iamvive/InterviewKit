@@ -32,7 +32,10 @@ import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object Home : Screen
-    data class DealEntry(val existingDealId: String? = null) : Screen
+    data class DealEntry(
+        val existingDealId: String? = null,
+        val returnToPartyId: String? = null
+    ) : Screen
     data class PartyLedger(val partyId: String) : Screen
     data class ReceiptPreview(val deal: Deal, val farmer: Party, val buyer: Party?) : Screen
     data object DailyRegister : Screen
@@ -180,8 +183,14 @@ fun App(
                 }
                 DealEntryScreen(
                     viewModel = dealViewModel,
-                    onNavigateBack = { currentScreen = Screen.Home },
+                    onNavigateBack = {
+                        currentScreen = screen.returnToPartyId?.let(Screen::PartyLedger) ?: Screen.Home
+                    },
                     onDealSavedSuccess = { dealId ->
+                        if (screen.existingDealId != null && screen.returnToPartyId != null) {
+                            currentScreen = Screen.PartyLedger(screen.returnToPartyId)
+                            return@DealEntryScreen
+                        }
                         coroutineScope.launch {
                             val deal = dealRepo.getDealById(dealId)
                             if (deal != null) {
@@ -214,6 +223,12 @@ fun App(
                 PartyLedgerScreen(
                     viewModel = ledgerViewModel,
                     onNavigateBack = { currentScreen = Screen.Home },
+                    onEditDeal = { dealId ->
+                        currentScreen = Screen.DealEntry(
+                            existingDealId = dealId,
+                            returnToPartyId = screen.partyId
+                        )
+                    },
                     onShareWhatsAppReceipt = { dealId ->
                         coroutineScope.launch {
                             val deal = dealRepo.getDealById(dealId)

@@ -7,5 +7,6 @@ interface CashTransactionRepository {
     fun getTransactionsByPartyStream(partyId: String): Flow<List<CashTransaction>>
     fun getTransactionsByShopStream(shopId: String): Flow<List<CashTransaction>>
     suspend fun recordTransaction(transaction: CashTransaction)
+    suspend fun updateTransaction(transaction: CashTransaction)
     suspend fun deleteTransaction(transactionId: String)
 }

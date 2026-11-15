@@ -196,6 +196,11 @@ insertCashTransaction:
 INSERT OR REPLACE INTO cashTransactionEntity(id, shop_id, party_id, deal_id, transaction_type, amount_paisa, payment_mode, transaction_date, voice_note_uri, remarks, created_at, updated_at, is_deleted, sync_status)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+updateCashTransaction:
+UPDATE cashTransactionEntity
+SET amount_paisa = ?, payment_mode = ?, transaction_date = ?, remarks = ?, updated_at = ?, sync_status = 0
+WHERE id = ? AND is_deleted = 0;
+
 softDeleteCashTransaction:
 UPDATE cashTransactionEntity SET is_deleted = 1, updated_at = ?, sync_status = 0 WHERE id = ?;
 
