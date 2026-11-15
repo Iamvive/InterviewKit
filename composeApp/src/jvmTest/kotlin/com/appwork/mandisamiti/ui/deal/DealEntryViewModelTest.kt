@@ -5,6 +5,7 @@ import com.appwork.mandisamiti.data.repository.OfflineFirstDealRepository
 import com.appwork.mandisamiti.data.repository.OfflineFirstPartyRepository
 import com.appwork.mandisamiti.data.repository.OfflineFirstShopProfileRepository
 import com.appwork.mandisamiti.database.createTestDatabase
+import com.appwork.mandisamiti.domain.model.Deal
 import com.appwork.mandisamiti.domain.model.DealStatus
 import com.appwork.mandisamiti.domain.model.Party
 import com.appwork.mandisamiti.domain.model.PartyType
@@ -163,6 +164,102 @@ class DealEntryViewModelTest {
             }
             assertEquals("दयाराम चौधरी", state.selectedFarmer?.name)
             assertEquals("छाता", state.selectedFarmer?.village)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun editingExistingDealLoadsItsDeductionsAndPreservesCommodityWhenSaved() = runTest {
+        val database = createTestDatabase()
+        val shopRepo = OfflineFirstShopProfileRepository(database)
+        val partyRepo = OfflineFirstPartyRepository(database)
+        val dealRepo = OfflineFirstDealRepository(database)
+        val ttsManager = SoundboxTtsManager()
+        val shopId = "shop-edit-deal"
+        val farmer = Party(
+            id = "farmer-edit-deal",
+            shopId = shopId,
+            name = "किसान",
+            partyType = PartyType.FARMER,
+            createdAt = 1_000L,
+            updatedAt = 1_000L
+        )
+        shopRepo.saveShopProfile(
+            ShopProfile(
+                id = shopId,
+                shopName = "श्री गणेश ट्रेडिंग",
+                ownerName = "लाला जी",
+                mandiName = "मथुरा मंडी",
+                phoneNumber = "9837000000",
+                pinHash = "1234",
+                createdAt = 1_000L,
+                updatedAt = 1_000L
+            )
+        )
+        partyRepo.saveParty(farmer)
+        dealRepo.saveDeal(
+            Deal(
+                id = "deal-edit-existing",
+                shopId = shopId,
+                farmerId = farmer.id,
+                commodityId = "comm_gram",
+                dealStatus = DealStatus.SETTLED,
+                dealDate = 1_000L,
+                bagsCount = 10,
+                grossWeightGrams = 1_000_000L,
+                cutWeightGrams = 0L,
+                netWeightGrams = 1_000_000L,
+                ratePaisaPerUnit = 250_000L,
+                grossAmountPaisa = 2_500_000L,
+                farmerCommissionPaisa = 50_000L,
+                buyerCommissionPaisa = 37_500L,
+                labourChargePaisa = 30_000L,
+                weighingChargePaisa = 15_000L,
+                otherDeductionsPaisa = 12_000L,
+                netFarmerPayablePaisa = 2_393_000L,
+                netBuyerReceivablePaisa = 2_537_500L,
+                receiptPhotoUri = "photo://original-slip",
+                voiceNoteUri = "voice://original-deal",
+                remarks = "original deal note",
+                createdAt = 1_000L,
+                updatedAt = 1_000L
+            )
+        )
+
+        val viewModel = DealEntryViewModel(
+            shopId = shopId,
+            existingDealId = "deal-edit-existing",
+            dealRepository = dealRepo,
+            partyRepository = partyRepo,
+            shopProfileRepository = shopRepo,
+            ttsManager = ttsManager,
+            viewModelScope = backgroundScope
+        )
+
+        viewModel.uiState.test {
+            var state = awaitItem()
+            while (state.existingDeal == null || state.selectedFarmer == null) state = awaitItem()
+            assertEquals("300", state.labourChargesText)
+            assertEquals("2.0", state.commissionPercentText)
+
+            viewModel.events.test {
+                viewModel.saveDeal()
+                val savedEvent = awaitItem() as DealEntryEvent.DealSavedSuccess
+                assertEquals("comm_gram", savedEvent.deal.commodityId)
+                assertEquals(50_000L, savedEvent.deal.farmerCommissionPaisa)
+                assertEquals(37_500L, savedEvent.deal.buyerCommissionPaisa)
+                assertEquals(30_000L, savedEvent.deal.labourChargePaisa)
+                assertEquals(15_000L, savedEvent.deal.weighingChargePaisa)
+                assertEquals(12_000L, savedEvent.deal.otherDeductionsPaisa)
+                assertEquals(2_393_000L, savedEvent.deal.netFarmerPayablePaisa)
+                assertEquals(2_537_500L, savedEvent.deal.netBuyerReceivablePaisa)
+                assertEquals("photo://original-slip", savedEvent.deal.receiptPhotoUri)
+                assertEquals("voice://original-deal", savedEvent.deal.voiceNoteUri)
+                assertEquals("original deal note", savedEvent.deal.remarks)
+                assertEquals(1_000L, savedEvent.deal.dealDate)
+                assertEquals(1_000L, savedEvent.deal.createdAt)
+                cancelAndIgnoreRemainingEvents()
+            }
             cancelAndIgnoreRemainingEvents()
         }
     }

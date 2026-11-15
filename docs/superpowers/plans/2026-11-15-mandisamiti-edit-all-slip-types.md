@@ -38,6 +38,8 @@
 - `composeApp/src/commonMain/kotlin/com/appwork/mandisamiti/ui/ledger/PartyLedgerViewModel.kt` and `PartyLedgerScreen.kt` — persist cash edits and expose edit actions for deal/cash slips.
 - `composeApp/src/commonMain/kotlin/com/appwork/mandisamiti/ui/register/DailyRegisterViewModel.kt` and `DailyCashRegisterScreen.kt` — persist cash edits and expose edit actions for daily register slips.
 - `composeApp/src/commonMain/kotlin/com/appwork/mandisamiti/App.kt` — carry an optional party-ledger return target for deal edit navigation; preserve receipt preview for new deals.
+- `composeApp/src/commonMain/kotlin/com/appwork/mandisamiti/ui/deal/DealEntryViewModel.kt` — prefill saved settlement fields and preserve original deal metadata/hidden deductions on edit.
+- `composeApp/src/jvmTest/kotlin/com/appwork/mandisamiti/ui/deal/DealEntryViewModelTest.kt` — prevent deal edits from replacing saved values with defaults.
 
 ## Task 1: Add explicit cash transaction update persistence
 
@@ -93,6 +95,8 @@
 **Files:**
 - Modify: `composeApp/src/commonMain/kotlin/com/appwork/mandisamiti/ui/ledger/PartyLedgerScreen.kt`
 - Modify: `composeApp/src/commonMain/kotlin/com/appwork/mandisamiti/App.kt`
+- Modify: `composeApp/src/commonMain/kotlin/com/appwork/mandisamiti/ui/deal/DealEntryViewModel.kt`
+- Modify: `composeApp/src/jvmTest/kotlin/com/appwork/mandisamiti/ui/deal/DealEntryViewModelTest.kt`
 
 **Interfaces:**
 - Consumes: Existing `DealEntry(existingDealId)` edit path.
@@ -102,7 +106,8 @@
 - [ ] **Step 2: Extend `Screen.DealEntry` with an optional `returnToPartyId`** and open it from the selected ledger deal with that party ID.
 - [ ] **Step 3: Route Back from a deal edit to `Screen.PartyLedger(returnToPartyId)`; route Back from a new deal to Home as today.**
 - [ ] **Step 4: On save of an existing deal, return to the origin ledger and do not open receipt preview.** Keep new deal saves on the current receipt-preview flow.
-- [ ] **Step 5: Verify the party ledger refreshes from its existing repository streams and that the share-slip action remains available.**
+- [ ] **Step 5: Preserve loaded deal deductions, commodity ID, dates, creation time, receipt photo, voice note, and remarks when saving an edit; add a regression test using non-default charges.**
+- [ ] **Step 6: Verify the party ledger refreshes from its existing repository streams and that the share-slip action remains available.**
 
 ## Task 5: Final integration review
 

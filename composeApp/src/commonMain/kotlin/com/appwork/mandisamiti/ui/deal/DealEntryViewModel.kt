@@ -36,6 +36,7 @@ enum class ActiveInputField {
 
 data class DealEntryUiState(
     val dealId: String? = null,
+    val existingDeal: Deal? = null,
     val shopId: String = "shop-1",
     val isEditMode: Boolean = false,
     val isSoundEnabled: Boolean = true,
@@ -62,6 +63,7 @@ data class DealEntryUiState(
     val grossAmountPaisa: Long = 0L,
     val netFarmerPayablePaisa: Long = 0L,
     val netBuyerReceivablePaisa: Long = 0L,
+    val buyerCommissionPaisa: Long = 0L,
     val isSettledStage: Boolean = false, // false = Stage 1 arrival, true = Stage 2 rate entry
     val isSaving: Boolean = false,
     val error: String? = null
@@ -127,9 +129,15 @@ class DealEntryViewModel(
                 val grossQ = MandiMathEngine.gramsToQuintals(deal.grossWeightGrams).toString()
                 val tareQ = MandiMathEngine.gramsToQuintals(deal.cutWeightGrams).toString()
                 val rate = deal.ratePaisaPerUnit?.let { (it / 100L).toString() } ?: ""
+                val commissionPercent = if (deal.grossAmountPaisa > 0L) {
+                    (deal.farmerCommissionPaisa.toDouble() * 100.0 / deal.grossAmountPaisa.toDouble()).toString()
+                } else {
+                    "1.5"
+                }
 
                 _uiState.value = _uiState.value.copy(
                     dealId = deal.id,
+                    existingDeal = deal,
                     isEditMode = true,
                     selectedFarmer = farmer,
                     selectedBuyer = buyer,
@@ -137,6 +145,9 @@ class DealEntryViewModel(
                     grossWeightText = grossQ,
                     tareWeightText = tareQ,
                     ratePerQuintalText = rate,
+                    labourChargesText = (deal.labourChargePaisa / MandiMathEngine.PAISA_PER_RUPEE).toString(),
+                    commissionPercentText = commissionPercent,
+                    buyerCommissionPaisa = deal.buyerCommissionPaisa,
                     receiptPhotoUri = deal.receiptPhotoUri,
                     isSettledStage = deal.dealStatus == DealStatus.SETTLED
                 )
@@ -324,27 +335,39 @@ class DealEntryViewModel(
         if (ratePaisa > 0L && netGrams > 0L) {
             val grossAmount = (netGrams * ratePaisa) / MandiMathEngine.GRAMS_PER_QUINTAL
             val farmerComm = (grossAmount * (commPercent / 100.0)).toLong()
+            val originalDeal = state.existingDeal
+            val buyerComm = if (originalDeal != null && originalDeal.grossAmountPaisa > 0L) {
+                (grossAmount.toDouble() * originalDeal.buyerCommissionPaisa.toDouble() /
+                    originalDeal.grossAmountPaisa.toDouble()).toLong()
+            } else {
+                0L
+            }
             val calc = MandiMathEngine.calculateSettlement(
                 grossWeightGrams = grossGrams,
                 cutWeightGrams = tareGrams,
                 ratePaisaPerQuintal = ratePaisa,
                 deductions = DeductionsInput(
                     farmerCommissionPaisa = farmerComm,
-                    labourChargePaisa = labourPaisa
+                    buyerCommissionPaisa = buyerComm,
+                    labourChargePaisa = labourPaisa,
+                    weighingChargePaisa = originalDeal?.weighingChargePaisa ?: 0L,
+                    otherDeductionsPaisa = originalDeal?.otherDeductionsPaisa ?: 0L
                 )
             )
             _uiState.value = _uiState.value.copy(
                 netWeightQuintals = netQuintalsStr,
                 grossAmountPaisa = calc.grossAmountPaisa,
                 netFarmerPayablePaisa = calc.netFarmerPayablePaisa,
-                netBuyerReceivablePaisa = calc.netBuyerReceivablePaisa
+                netBuyerReceivablePaisa = calc.netBuyerReceivablePaisa,
+                buyerCommissionPaisa = calc.buyerCommissionPaisa
             )
         } else {
             _uiState.value = _uiState.value.copy(
                 netWeightQuintals = netQuintalsStr,
                 grossAmountPaisa = 0L,
                 netFarmerPayablePaisa = 0L,
-                netBuyerReceivablePaisa = 0L
+                netBuyerReceivablePaisa = 0L,
+                buyerCommissionPaisa = 0L
             )
         }
     }
@@ -376,15 +399,16 @@ class DealEntryViewModel(
 
         val now = Clock.System.now().toEpochMilliseconds()
         val dealId = state.dealId ?: "deal_${now}_${(1000..9999).random()}"
+        val existingDeal = state.existingDeal
 
         val deal = Deal(
             id = dealId,
             shopId = state.shopId,
             farmerId = farmer.id,
             buyerId = state.selectedBuyer?.id,
-            commodityId = state.selectedCommodity?.id ?: "comm_wheat",
+            commodityId = state.selectedCommodity?.id ?: existingDeal?.commodityId ?: "comm_wheat",
             dealStatus = if (isSettled) DealStatus.SETTLED else DealStatus.PENDING_SETTLEMENT,
-            dealDate = now,
+            dealDate = existingDeal?.dealDate ?: now,
             bagsCount = bags,
             grossWeightGrams = grossGrams,
             cutWeightGrams = tareGrams,
@@ -392,12 +416,18 @@ class DealEntryViewModel(
             ratePaisaPerUnit = ratePaisa,
             grossAmountPaisa = state.grossAmountPaisa,
             farmerCommissionPaisa = (state.grossAmountPaisa * (commPercent / 100.0)).toLong(),
+            buyerCommissionPaisa = state.buyerCommissionPaisa,
             labourChargePaisa = labourPaisa,
+            weighingChargePaisa = existingDeal?.weighingChargePaisa ?: 0L,
+            otherDeductionsPaisa = existingDeal?.otherDeductionsPaisa ?: 0L,
             netFarmerPayablePaisa = state.netFarmerPayablePaisa,
             netBuyerReceivablePaisa = state.netBuyerReceivablePaisa,
             receiptPhotoUri = state.receiptPhotoUri,
-            createdAt = now,
-            updatedAt = now
+            voiceNoteUri = existingDeal?.voiceNoteUri,
+            remarks = existingDeal?.remarks,
+            createdAt = existingDeal?.createdAt ?: now,
+            updatedAt = now,
+            syncStatus = 0
         )
 
         viewModelScope.launch {
