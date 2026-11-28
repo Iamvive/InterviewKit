@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tasks and the back stack | Android Developers</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,400&family=Roboto+Mono:wght@400;500;600&family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --android-green: #3ddc84;
+            --android-navy: #073042;
+            --android-blue: #1a73e8;
+            --android-blue-hover: #174ea6;
+            --text-primary: #202124;
+            --text-secondary: #5f6368;
+            --text-muted: #80868b;
+            --bg-page: #ffffff;
+            --bg-sidebar: #ffffff;
+            --bg-header: #ffffff;
+            --bg-code: #f8f9fa;
+            --bg-callout-note: #f1f3f4;
+            --bg-callout-caution: #fef7e0;
+            --bg-callout-keypoint: #e8f0fe;
+            --border-color: #dadce0;
+            --border-light: #e8eaed;
+            --code-border: #dadce0;
+            --header-height: 64px;
+            --sidebar-width: 260px;
+            --toc-width: 240px;
+            --font-sans: 'Google Sans', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'Roboto Mono', monospace;
+        }
+
+        [data-theme="dark"] {
+            --text-primary: #e8eaed;
+            --text-secondary: #9aa0a6;
+            --text-muted: #80868b;
+            --bg-page: #1f1f1f;
+            --bg-sidebar: #191919;
+            --bg-header: #191919;
+            --bg-code: #121212;
+            --bg-callout-note: #2d2f31;
+            --bg-callout-caution: #3c341f;
+            --bg-callout-keypoint: #1e2b42;
+            --border-color: #3c4043;
+            --border-light: #2d3135;
+            --code-border: #3c4043;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            color: var(--text-primary);
+            background-color: var(--bg-page);
+            line-height: 1.6;
+            font-size: 15px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Top Google Developers App Bar */
+        .top-bar {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: var(--bg-header);
+            border-bottom: 1px solid var(--border-color);
+            height: var(--header-height);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+        }
+
+        .top-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .android-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-weight: 500;
+            font-size: 18px;
+        }
+
+        .android-logo-svg {
+            width: 28px;
+            height: 28px;
+            fill: var(--android-green);
+        }
+
+        .dev-badge {
+            font-size: 12px;
+            font-weight: 500;
+            background: rgba(61, 220, 132, 0.15);
+            color: #0d652d;
+            padding: 3px 8px;
+            border-radius: 4px;
+        }
+
+        [data-theme="dark"] .dev-badge {
+            color: var(--android-green);
+        }
+
+        .top-nav-links {
+            display: flex;
+            gap: 20px;
+            list-style: none;
+            margin-left: 20px;
+        }
+
+        .top-nav-links a {
+            text-decoration: none;
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 500;
+            transition: color 0.15s;
+        }
+
+        .top-nav-links a.active, .top-nav-links a:hover {
+            color: var(--android-blue);
+        }
+
+        .top-bar-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: var(--bg-code);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-size: 14px;
+            color: var(--text-secondary);
+            width: 240px;
+        }
+
+        .theme-btn {
+            background: none;
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-family: inherit;
+        }
+
+        .theme-btn:hover {
+            background: var(--bg-code);
+            color: var(--text-primary);
+        }
+
+        /* Layout Container */
+        .doc-layout {
+            display: flex;
+            max-width: 1540px;
+            margin: 0 auto;
+            min-height: calc(100vh - var(--header-height));
+        }
+
+        /* Left Navigation Sidebar */
+        .left-sidebar {
+            width: var(--sidebar-width);
+            flex-shrink: 0;
+            border-right: 1px solid var(--border-color);
+            background: var(--bg-sidebar);
+            padding: 24px 16px;
+            position: sticky;
+            top: var(--header-height);
+            height: calc(100vh - var(--header-height));
+            overflow-y: auto;
+        }
+
+        .nav-section-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin: 20px 0 8px 12px;
+        }
+
+        .nav-tree {
+            list-style: none;
+        }
+
+        .nav-item a {
+            display: block;
+            padding: 7px 12px;
+            border-radius: 4px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 13.5px;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        .nav-item a:hover {
+            background: var(--bg-code);
+            color: var(--text-primary);
+        }
+
+        .nav-item a.active {
+            background: rgba(26, 115, 232, 0.1);
+            color: var(--android-blue);
+            font-weight: 500;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            padding: 32px 48px 80px;
+            max-width: 880px;
+            min-width: 0;
+        }
+
+        /* Breadcrumbs */
+        .breadcrumbs {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        .breadcrumbs a {
+            color: var(--android-blue);
+            text-decoration: none;
+        }
+
+        .breadcrumbs span.sep {
+            color: var(--text-muted);
+        }
+
+        /* Typography & Headings */
+        h1.doc-title {
+            font-size: 34px;
+            font-weight: 500;
+            color: var(--text-primary);
+            line-height: 1.25;
+            margin-bottom: 16px;
+        }
+
+        .doc-lead {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 28px;
+            line-height: 1.6;
+        }
+
+        h2 {
+            font-size: 24px;
+            font-weight: 500;
+            margin: 44px 0 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-light);
+            color: var(--text-primary);
+        }
+
+        h3 {
+            font-size: 18px;
+            font-weight: 500;
+            margin: 28px 0 12px;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 16px;
+            color: var(--text-primary);
+        }
+
+        ul, ol {
+            margin: 0 0 16px 24px;
+            color: var(--text-primary);
+        }
+
+        li {
+            margin-bottom: 6px;
+        }
+
+        code {
+            font-family: var(--font-mono);
+            font-size: 13.5px;
+            background: var(--bg-code);
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            color: #d93025;
+        }
+
+        [data-theme="dark"] code {
+            color: #f28b82;
+        }
+
+        /* Right Table of Contents (On this page) */
+        .right-toc {
+            width: var(--toc-width);
+            flex-shrink: 0;
+            padding: 32px 16px;
+            position: sticky;
+            top: var(--header-height);
+            height: calc(100vh - var(--header-height));
+            overflow-y: auto;
+        }
+
+        .toc-header {
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .toc-list {
+            list-style: none;
+            border-left: 2px solid var(--border-color);
+            padding-left: 12px;
+        }
+
+        .toc-list li {
+            margin-bottom: 8px;
+        }
+
+        .toc-list a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 13px;
+            display: block;
+            transition: color 0.15s;
+        }
+
+        .toc-list a:hover {
+            color: var(--android-blue);
+        }
+
+        /* Callout Boxes (Google DevSite Style) */
+        .devsite-callout {
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin: 24px 0;
+            display: flex;
+            gap: 14px;
+        }
+
+        .devsite-callout.note {
+            background-color: var(--bg-callout-note);
+            border-left: 4px solid var(--text-secondary);
+        }
+
+        .devsite-callout.keypoint {
+            background-color: var(--bg-callout-keypoint);
+            border-left: 4px solid var(--android-blue);
+        }
+
+        .devsite-callout.caution {
+            background-color: var(--bg-callout-caution);
+            border-left: 4px solid #f9ab00;
+        }
+
+        .callout-icon {
+            font-size: 20px;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .callout-content {
+            font-size: 14px;
+            line-height: 1.55;
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 4px;
+            font-size: 14px;
+        }
+
+        /* Code Block Container */
+        .code-container {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 20px 0;
+            background: var(--bg-code);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-page);
+            border-bottom: 1px solid var(--border-color);
+            padding: 8px 16px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .code-lang-tag {
+            font-family: var(--font-mono);
+            color: var(--android-blue);
+            font-weight: 600;
+        }
+
+        pre {
+            padding: 16px;
+            overflow-x: auto;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            line-height: 1.55;
+            color: var(--text-primary);
+        }
+
+        /* Stack Visualizer Box (Diagrams) */
+        .stack-diagram-box {
+            background: var(--bg-code);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 24px;
+            margin: 24px 0;
+            text-align: center;
+        }
+
+        .stack-diagram-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 18px;
+        }
+
+        .task-container {
+            display: inline-flex;
+            flex-direction: column-reverse;
+            gap: 6px;
+            background: var(--bg-page);
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 16px 20px;
+            min-width: 200px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+        }
+
+        .stack-item {
+            background: var(--bg-code);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px 18px;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+            position: relative;
+        }
+
+        .stack-item.top {
+            border-color: var(--android-blue);
+            background: rgba(26, 115, 232, 0.08);
+            color: var(--android-blue);
+            font-weight: 700;
+        }
+
+        .stack-item.top::after {
+            content: "TOP (Foreground)";
+            position: absolute;
+            right: -130px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 11px;
+            color: var(--android-blue);
+            font-weight: 600;
+            background: rgba(26, 115, 232, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        /* Official Tables */
+        .devsite-table-wrapper {
+            overflow-x: auto;
+            margin: 24px 0;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+        }
+
+        table.devsite-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            text-align: left;
+        }
+
+        table.devsite-table th {
+            background: var(--bg-code);
+            padding: 12px 16px;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-primary);
+        }
+
+        table.devsite-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-light);
+            color: var(--text-primary);
+        }
+
+        table.devsite-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* API Badges */
+        .api-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #e8f0fe;
+            color: #1967d2;
+            display: inline-block;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        [data-theme="dark"] .api-badge {
+            background: #174ea6;
+            color: #d2e3fc;
+        }
+
+        /* Interactive Interview Q&A Accordion */
+        details.qa-card {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: var(--bg-page);
+            overflow: hidden;
+        }
+
+        details.qa-card summary {
+            padding: 14px 18px;
+            font-weight: 500;
+            font-size: 14.5px;
+            cursor: pointer;
+            list-style: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-code);
+            user-select: none;
+        }
+
+        details.qa-card summary::-webkit-details-marker {
+            display: none;
+        }
+
+        details.qa-card summary::after {
+            content: "▼";
+            font-size: 11px;
+            color: var(--text-muted);
+            transition: transform 0.2s;
+        }
+
+        details.qa-card[open] summary::after {
+            transform: rotate(180deg);
+        }
+
+        .qa-answer {
+            padding: 18px 20px;
+            font-size: 14px;
+            border-top: 1px solid var(--border-color);
+            background: var(--bg-page);
+        }
+
+        @media (max-width: 1080px) {
+            .right-toc { display: none; }
+            .main-content { padding: 24px; }
+        }
+
+        @media (max-width: 768px) {
+            .left-sidebar { display: none; }
+            .top-nav-links { display: none; }
+            .search-box { display: none; }
+            .main-content { padding: 16px; }
+            .stack-item.top::after { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="top-bar">
+        <div class="top-bar-left">
+            <a href="#" class="android-brand">
+                <svg class="android-logo-svg" viewBox="0 0 24 24">
+                    <path d="M6 18c0 .55.45 1 1 1h1v3.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V19h2v3.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V19h1c.55 0 1-.45 1-1V8H6v10zM3.5 8C2.67 8 2 8.67 2 9.5v6c0 .83.67 1.5 1.5 1.5S5 16.33 5 15.5v-6C5 8.67 4.33 8 3.5 8zm17 0c-.83 0-1.5.67-1.5 1.5v6c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5v-6c0-.83-.67-1.5-1.5-1.5zm-4.97-4.84l1.3-1.3c.2-.2.2-.51 0-.71-.2-.2-.51-.2-.71 0l-1.48 1.48C13.85 2.23 12.95 2 12 2c-.96 0-1.86.23-2.66.63L7.85.71c-.2-.2-.51-.2-.71 0-.2.2-.2.51 0 .71l1.31 1.31C6.97 3.9 6.01 5.34 6 7h12c-.01-1.66-.97-3.1-2.47-4.84zM10 5H9V4h1v1zm5 0h-1V4h1v1z"/>
+                </svg>
+                Android Developers
+            </a>
+            <span class="dev-badge">Documentation</span>
+            <ul class="top-nav-links">
+                <li><a href="#overview" class="active">Guides</a></li>
+                <li><a href="#launch-modes">Reference</a></li>
+                <li><a href="#flags">Samples</a></li>
+                <li><a href="#interview">Interview Masterclass</a></li>
+            </ul>
+        </div>
+        <div class="top-bar-right">
+            <div class="search-box">
+                🔍 Search documentation...
+            </div>
+            <button class="theme-btn" id="themeToggle" onclick="toggleTheme()">🌙 Dark Mode</button>
+        </div>
+    </header>
+
+    <!-- Document Layout -->
+    <div class="doc-layout">
+
+        <!-- Left Navigation Sidebar -->
+        <aside class="left-sidebar">
+            <div class="nav-section-title">Core Topics</div>
+            <ul class="nav-tree">
+                <li class="nav-item"><a href="#overview" class="active">Overview & Tasks</a></li>
+                <li class="nav-item"><a href="#launch-modes">Defining launch modes</a></li>
+                <li class="nav-item"><a href="#standard">1. standard</a></li>
+                <li class="nav-item"><a href="#singleTop">2. singleTop</a></li>
+                <li class="nav-item"><a href="#singleTask">3. singleTask</a></li>
+                <li class="nav-item"><a href="#singleInstance">4. singleInstance</a></li>
+                <li class="nav-item"><a href="#singleInstancePerTask">5. singleInstancePerTask <span class="api-badge">API 31+</span></a></li>
+            </ul>
+
+            <div class="nav-section-title">Advanced Control</div>
+            <ul class="nav-tree">
+                <li class="nav-item"><a href="#setintent-trap">The onNewIntent & setIntent Trap</a></li>
+                <li class="nav-item"><a href="#flags">Intent Flags Reference</a></li>
+                <li class="nav-item"><a href="#affinity">Task Affinity & Multi-Task</a></li>
+                <li class="nav-item"><a href="#dumpsys">ADB Dumpsys Diagnostics</a></li>
+                <li class="nav-item"><a href="#deep-dive-doubts">Deep-Dive Doubts & Mechanics</a></li>
+                <li class="nav-item"><a href="#interview">Mock Interview Questions</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <div class="breadcrumbs">
+                <a href="#">Android Developers</a>
+                <span class="sep">&gt;</span>
+                <a href="#">Docs</a>
+                <span class="sep">&gt;</span>
+                <a href="#">Guides</a>
+                <span class="sep">&gt;</span>
+                <span>Tasks and the back stack</span>
+            </div>
+
+            <h1 class="doc-title">Tasks and the back stack</h1>
+            <p class="doc-lead">
+                A task is a collection of activities that users interact with when performing a certain job. 
+                The activities are arranged in a stack—the <em>back stack</em>—in the order in which each activity is opened.
+            </p>
+
+            <!-- Key Point Callout -->
+            <div class="devsite-callout keypoint" id="overview">
+                <div class="callout-icon">💡</div>
+                <div class="callout-content">
+                    <div class="callout-title">Key Point</div>
+                    By default, all activities in the same application have an affinity for each other and run in the same task in a standard "Last In, First Out" (LIFO) back stack. Launch modes allow you to override this default behavior to create custom task hierarchies and navigation workflows.
+                </div>
+            </div>
+
+            <!-- Task Stack Visualizer -->
+            <div class="stack-diagram-box">
+                <div class="stack-diagram-title">Default LIFO Task Backstack Structure</div>
+                <div class="task-container">
+                    <div class="stack-item">Activity A (Root)</div>
+                    <div class="stack-item">Activity B</div>
+                    <div class="stack-item top">Activity C</div>
+                </div>
+                <p style="font-size: 12px; color: var(--text-secondary); margin-top: 14px;">
+                    Pressing the <strong>Back</strong> button destroys <code>Activity C</code> and resumes <code>Activity B</code>.
+                </p>
+            </div>
+
+            <h2 id="launch-modes">Defining launch modes</h2>
+            <p>
+                Launch modes allow you to define how a new instance of an activity is associated with the current task. 
+                You can define launch modes in two ways:
+            </p>
+            <ul>
+                <li><strong>Using the manifest file:</strong> Set the <code>android:launchMode</code> attribute in <code>&lt;activity&gt;</code>.</li>
+                <li><strong>Using Intent flags:</strong> Pass flags such as <code>FLAG_ACTIVITY_NEW_TASK</code> or <code>FLAG_ACTIVITY_CLEAR_TOP</code> to <code>startActivity()</code>.</li>
+            </ul>
+
+            <!-- Comparison Table -->
+            <div class="devsite-table-wrapper">
+                <table class="devsite-table">
+                    <thead>
+                        <tr>
+                            <th>Launch Mode</th>
+                            <th>Multiple Instances in Task?</th>
+                            <th>Separate Task?</th>
+                            <th>Can Host Other Activities?</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>standard</code></td>
+                            <td>Yes (always creates new)</td>
+                            <td>No (shares caller's task)</td>
+                            <td>Yes</td>
+                        </tr>
+                        <tr>
+                            <td><code>singleTop</code></td>
+                            <td>Conditional (reused only if on top)</td>
+                            <td>No</td>
+                            <td>Yes</td>
+                        </tr>
+                        <tr>
+                            <td><code>singleTask</code></td>
+                            <td>No (Root of its affinity task)</td>
+                            <td>Yes (if different affinity)</td>
+                            <td>Yes</td>
+                        </tr>
+                        <tr>
+                            <td><code>singleInstance</code></td>
+                            <td>No (Only 1 instance system-wide)</td>
+                            <td>Yes (Always exclusive task)</td>
+                            <td><strong>No</strong> (Always alone in task)</td>
+                        </tr>
+                        <tr>
+                            <td><code>singleInstancePerTask</code></td>
+                            <td>No (Always root of its task)</td>
+                            <td>Yes (Can have multiple tasks)</td>
+                            <td><strong>Yes</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mode 1: standard -->
+            <h2 id="standard">1. standard (Default)</h2>
+            <p>
+                The default mode. The system creates a new instance of the activity in the task from which it was started and routes the intent to it. 
+                The activity can be instantiated multiple times, each instance can belong to different tasks, and one task can have multiple instances.
+            </p>
+            <div class="code-container">
+                <div class="code-header">
+                    <span>AndroidManifest.xml</span>
+                    <span class="code-lang-tag">XML</span>
+                </div>
+                <pre>&lt;activity 
+    android:name=".ActivityA"
+    android:launchMode="standard" /&gt;</pre>
+            </div>
+
+            <!-- Mode 2: singleTop -->
+            <h2 id="singleTop">2. singleTop</h2>
+            <p>
+                If an instance of the activity already exists at the <strong>top of the current task</strong>, the system routes the intent to that instance through a call to its <code>onNewIntent()</code> method, rather than creating a new instance of the activity.
+            </p>
+            <div class="devsite-callout note">
+                <div class="callout-icon">ℹ️</div>
+                <div class="callout-content">
+                    <div class="callout-title">Behavior when not on top</div>
+                    If an instance of <code>singleTop</code> activity exists lower in the stack (not at the top), launching it creates a <strong>new</strong> instance on top of the stack.
+                </div>
+            </div>
+
+            <!-- Mode 3: singleTask -->
+            <h2 id="singleTask">3. singleTask</h2>
+            <p>
+                The system creates a new task and instantiates the activity at the root of the new task. However, if an instance of the activity already exists in an existing task with the same <code>taskAffinity</code>, the system brings that task to the foreground and delivers the intent via <code>onNewIntent()</code>.
+            </p>
+            <div class="devsite-callout caution">
+                <div class="callout-icon">⚠️</div>
+                <div class="callout-content">
+                    <div class="callout-title">The Clear-Top Side Effect</div>
+                    When a <code>singleTask</code> activity is brought to the foreground, <strong>all activities above it in that task are popped and destroyed</strong> (calling <code>onDestroy()</code>) to place the singleTask activity at the top!
+                </div>
+            </div>
+
+            <!-- Mode 4: singleInstance -->
+            <h2 id="singleInstance">4. singleInstance</h2>
+            <p>
+                Same as <code>singleTask</code>, except that the system <strong>does not launch any other activities into the task holding the instance</strong>. The activity is always the single and only member of its task; any activities started by it open in a separate task.
+            </p>
+
+            <!-- Mode 5: singleInstancePerTask -->
+            <h2 id="singleInstancePerTask">5. singleInstancePerTask <span class="api-badge">API 31+</span></h2>
+            <p>
+                Introduced in Android 12 (API 31) for modern multi-window, foldable, and multi-document user experiences.
+            </p>
+            <ul>
+                <li>The activity can only run as the <strong>root activity of the task</strong> (the first activity that created the task).</li>
+                <li>Unlike <code>singleInstance</code>, this activity <strong>CAN</strong> launch other standard activities on top of itself inside the same task.</li>
+                <li>Unlike <code>singleTask</code>, multiple instances of this activity can exist across different tasks when combined with <code>FLAG_ACTIVITY_MULTIPLE_TASK</code> or <code>FLAG_ACTIVITY_NEW_DOCUMENT</code>.</li>
+            </ul>
+
+            <!-- Critical Gotcha: onNewIntent & setIntent -->
+            <h2 id="setintent-trap">The onNewIntent & setIntent Trap (Interview Gotcha)</h2>
+            <p>
+                When an activity is reused via <code>singleTop</code>, <code>singleTask</code>, or <code>singleInstance</code>, Android invokes <code>onNewIntent(intent: Intent?)</code>.
+            </p>
+            <div class="devsite-callout caution">
+                <div class="callout-icon">🚨</div>
+                <div class="callout-content">
+                    <div class="callout-title">Critical Rule: setIntent(intent) is Mandatory</div>
+                    <code>getIntent()</code> always returns the <strong>original Intent</strong> that launched the activity during its initial <code>onCreate()</code>. If you do not call <code>setIntent(intent)</code> inside <code>onNewIntent()</code>, any subsequent calls to <code>getIntent()</code> in <code>onResume()</code> or helper methods will read stale data!
+                </div>
+            </div>
+
+            <div class="code-container">
+                <div class="code-header">
+                    <span>MainActivity.kt</span>
+                    <span class="code-lang-tag">Kotlin</span>
+                </div>
+                <pre><span style="color: var(--text-muted)">// ✅ Correct Implementation</span>
+override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    <span style="color: #1a73e8; font-weight: 700;">setIntent(intent)</span> <span style="color: var(--text-muted)">// Updates the intent returned by getIntent()</span>
+    handleIntentExtras(intent)
+}</pre>
+            </div>
+
+            <!-- Intent Flags -->
+            <h2 id="flags">Intent Flags Reference</h2>
+            <div class="devsite-table-wrapper">
+                <table class="devsite-table">
+                    <thead>
+                        <tr>
+                            <th>Intent Flag</th>
+                            <th>Equivalent Launch Mode / Purpose</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>FLAG_ACTIVITY_NEW_TASK</code></td>
+                            <td><code>singleTask</code> (Part 1)</td>
+                            <td>Starts activity in a new task according to taskAffinity.</td>
+                        </tr>
+                        <tr>
+                            <td><code>FLAG_ACTIVITY_SINGLE_TOP</code></td>
+                            <td><code>singleTop</code></td>
+                            <td>Delivers to <code>onNewIntent()</code> if already at the top of stack.</td>
+                        </tr>
+                        <tr>
+                            <td><code>FLAG_ACTIVITY_CLEAR_TOP</code></td>
+                            <td><code>singleTask</code> (Part 2)</td>
+                            <td>Destroys all activities on top of target in the current task.</td>
+                        </tr>
+                        <tr>
+                            <td><code>FLAG_ACTIVITY_CLEAR_TASK</code></td>
+                            <td>N/A</td>
+                            <td>Clears existing task completely before starting the root activity. Must be paired with <code>FLAG_ACTIVITY_NEW_TASK</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><code>FLAG_ACTIVITY_REORDER_TO_FRONT</code></td>
+                            <td>N/A</td>
+                            <td>Moves an existing activity from anywhere in the stack to the top without destroying intervening activities.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Task Affinity -->
+            <h2 id="affinity">Task Affinity & Multi-Task Architectures</h2>
+            <p>
+                The <code>taskAffinity</code> attribute specifies which task an activity prefers to belong to. 
+                By default, all activities in an app have the same affinity (the package name).
+            </p>
+            <div class="devsite-callout keypoint">
+                <div class="callout-icon">💡</div>
+                <div class="callout-content">
+                    <div class="callout-title">Case Study: Chucker / Network Inspector Architecture</div>
+                    Developer tools like Chucker use a custom <code>android:taskAffinity="com.chucker.task"</code> combined with <code>FLAG_ACTIVITY_NEW_TASK</code> and a separate <code>category.LAUNCHER</code>. This allows the debug UI to run side-by-side in Android's recent apps carousel without altering the main app's backstack!
+                </div>
+            </div>
+
+            <!-- ADB Dumpsys Diagnostics -->
+            <h2 id="dumpsys">ADB Dumpsys Diagnostics</h2>
+            <p>To inspect real-time tasks and backstacks on connected hardware or emulators:</p>
+            <div class="code-container">
+                <div class="code-header">
+                    <span>Terminal</span>
+                    <span class="code-lang-tag">Bash</span>
+                </div>
+                <pre><span style="color: var(--text-muted)"># Print full activity hierarchy</span>
+adb shell dumpsys activity activities | grep -E "Task|Hist"
+
+<span style="color: var(--text-muted)"># Launch singleTask activity with intent flags</span>
+adb shell am start -n com.interview.kit/.launchmodes.ActivityC --activity-clear-top</pre>
+            </div>
+
+            <!-- Deep-Dive Doubts & Architecture Under the Hood -->
+            <h2 id="deep-dive-doubts">Deep-Dive Doubts &amp; OS Internal Mechanics</h2>
+            <p>
+                The following are in-depth technical explanations for real-world doubts and edge cases explored during practical testing.
+            </p>
+
+            <!-- Doubt 1: OS Top Activity Detection -->
+            <div class="devsite-callout keypoint" id="os-detection">
+                <div class="callout-icon">⚙️</div>
+                <div class="callout-content">
+                    <div class="callout-title">Doubt 1: How does the OS know which activity is on top to invoke onNewIntent vs onCreate?</div>
+                    <p>
+                        When your app calls <code>startActivity(intent)</code>, the call crosses an IPC Binder boundary to the system process: <strong>ActivityTaskManagerService (ATMS)</strong>.
+                    </p>
+                    <ol style="margin-top: 8px; margin-left: 20px;">
+                        <li><strong>In-Memory Hierarchy:</strong> ATMS maintains the system-wide <code>RootWindowContainer</code> &rarr; <code>DisplayContent</code> &rarr; <code>TaskDisplayArea</code> &rarr; <code>Task</code> &rarr; list of <code>ActivityRecord</code> objects.</li>
+                        <li><strong>Top Evaluation:</strong> ATMS evaluates <code>task.topRunningActivity()</code>. If the target activity component name matches the current top <code>ActivityRecord</code> AND its launchMode is <code>singleTop</code> (or the intent contains <code>FLAG_ACTIVITY_SINGLE_TOP</code>):</li>
+                        <li><strong>Binder Dispatch:</strong> Instead of constructing a new <code>ActivityRecord</code> and calling <code>ApplicationThread.scheduleTransaction()</code> for <code>onCreate</code>, ATMS dispatches a <code>NewIntentItem</code> transaction. The app's main thread receives this and executes <code>activity.onNewIntent(intent)</code>.</li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- Doubt 2: Background Multi-Task Launcher Behavior -->
+            <div class="devsite-callout note" id="multitask-launcher">
+                <div class="callout-icon">📱</div>
+                <div class="callout-content">
+                    <div class="callout-title">Doubt 2: Why was Activity D (singleInstance) hidden when going to background and tapping the App Icon?</div>
+                    <p>
+                        When you have two separate tasks (Task 1: <code>[A &rarr; B &rarr; A &rarr; B]</code> and Task 2: <code>[D (singleInstance)]</code>):
+                    </p>
+                    <ul style="margin-top: 8px; margin-left: 20px;">
+                        <li><strong>Launcher Target:</strong> Your device's home screen launcher icon is mapped specifically to the root <code>category.LAUNCHER</code> activity (Task 1), launched with <code>FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED</code>.</li>
+                        <li><strong>Foregrounding Primary Task:</strong> Tapping the launcher icon always brings Task 1 back to the foreground. Task 2 (Activity D) is <strong>not destroyed</strong>; it remains in the background.</li>
+                        <li><strong>How to access Task 2:</strong> To bring Activity D back, the user must either switch to it from the Android <strong>Overview / Recent Apps screen</strong> (where both tasks appear as separate cards if configured) or launch it via an explicit Intent!</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Doubt 3: Memory Eviction & Task Trimming -->
+            <div class="devsite-callout caution" id="memory-eviction">
+                <div class="callout-icon">🧹</div>
+                <div class="callout-content">
+                    <div class="callout-title">Doubt 3: When does the OS destroy background tasks under memory pressure?</div>
+                    <p>
+                        The OS kernel <strong>Low Memory Killer (LMK)</strong> and ATMS assign an <code>oom_adj_score</code> to processes.
+                    </p>
+                    <ul style="margin-top: 8px; margin-left: 20px;">
+                        <li>Foreground Task process = Highest priority (least likely to be killed).</li>
+                        <li>Background Task process = Cached/Empty priority (first to be reclaimed if system RAM runs low).</li>
+                        <li>When a background task is trimmed, Android saves the view hierarchy state via <code>onSaveInstanceState()</code>. If the user returns later, the system recreates the task stack using the preserved bundle data.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Interactive Mock Interview Q&A -->
+            <h2 id="interview">Mock Interview Preparation (Staff / Senior Android)</h2>
+            <p>Click on each scenario below to expand the architectural answers:</p>
+
+            <details class="qa-card">
+                <summary>Q1: Deep Link notification arrives for a singleTask root activity</summary>
+                <div class="qa-answer">
+                    <p><strong>Scenario:</strong> App backstack is <code>[MainActivity (singleTask)] -&gt; [FeedActivity] -&gt; [UserProfileActivity]</code>. A push notification with <code>PendingIntent</code> launches <code>MainActivity</code> with new query params.</p>
+                    <p><strong>Behavior:</strong></p>
+                    <ol>
+                        <li>Android identifies <code>MainActivity</code> exists in the task.</li>
+                        <li><code>FeedActivity</code> and <code>UserProfileActivity</code> are popped and destroyed (calling <code>onPause -&gt; onStop -&gt; onDestroy</code>).</li>
+                        <li><code>MainActivity</code> receives <code>onNewIntent() -&gt; onRestart() -&gt; onStart() -&gt; onResume()</code>.</li>
+                        <li>If <code>setIntent(intent)</code> is missing in <code>onNewIntent</code>, reading <code>getIntent()</code> in <code>onResume()</code> will return the old creation Intent instead of the notification parameters!</li>
+                    </ol>
+                </div>
+            </details>
+
+            <details class="qa-card">
+                <summary>Q2: Launching startActivityForResult from a singleInstance activity</summary>
+                <div class="qa-answer">
+                    <p><strong>Scenario:</strong> A <code>singleInstance</code> activity calls <code>startActivityForResult(cameraIntent, 100)</code>.</p>
+                    <p><strong>Behavior:</strong></p>
+                    <ul>
+                        <li>Because a <code>singleInstance</code> activity can never share its task with another activity, the target activity launches in a separate task.</li>
+                        <li>On Android versions prior to Android 5.0 (API 21), <code>onActivityResult()</code> immediately returned <code>RESULT_CANCELED</code> without waiting!</li>
+                        <li>Modern Android handles task cross-coupling for Activity Results, but standard practice is to use <code>ActivityResultContracts</code> or avoid <code>singleInstance</code> for interactive flows.</li>
+                    </ul>
+                </div>
+            </details>
+
+            <details class="qa-card">
+                <summary>Q3: FLAG_ACTIVITY_CLEAR_TOP with standard vs singleTop</summary>
+                <div class="qa-answer">
+                    <p><strong>Scenario:</strong> Backstack has <code>[A] -&gt; [B] -&gt; [C] -&gt; [D]</code> (all standard). From <code>D</code>, you launch <code>B</code> with <code>FLAG_ACTIVITY_CLEAR_TOP</code>.</p>
+                    <p><strong>Behavior:</strong></p>
+                    <ul>
+                        <li><code>C</code> and <code>D</code> are destroyed.</li>
+                        <li>Because <code>B</code> is <code>standard</code>, <code>B</code> is <strong>also destroyed</strong> and a completely new instance of <code>B</code> is created (calling <code>onCreate()</code>)!</li>
+                        <li>To reuse the existing <code>B</code> without recreating it, you must combine <code>FLAG_ACTIVITY_CLEAR_TOP | FLAG_ACTIVITY_SINGLE_TOP</code>.</li>
+                    </ul>
+                </div>
+            </details>
+        </main>
+
+        <!-- Right In-Page Table of Contents -->
+        <aside class="right-toc">
+            <div class="toc-header">On this page</div>
+            <ul class="toc-list">
+                <li><a href="#overview">Overview</a></li>
+                <li><a href="#launch-modes">Defining launch modes</a></li>
+                <li><a href="#standard">standard</a></li>
+                <li><a href="#singleTop">singleTop</a></li>
+                <li><a href="#singleTask">singleTask</a></li>
+                <li><a href="#singleInstance">singleInstance</a></li>
+                <li><a href="#singleInstancePerTask">singleInstancePerTask</a></li>
+                <li><a href="#setintent-trap">The setIntent Trap</a></li>
+                <li><a href="#flags">Intent Flags</a></li>
+                <li><a href="#affinity">Task Affinity</a></li>
+                <li><a href="#dumpsys">ADB Dumpsys</a></li>
+                <li><a href="#deep-dive-doubts">Deep-Dive Doubts</a></li>
+                <li><a href="#interview">Interview Q&A</a></li>
+            </ul>
+        </aside>
+
+    </div>
+
+    <script>
+        function toggleTheme() {
+            const body = document.body;
+            const currentTheme = body.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            body.setAttribute('data-theme', newTheme);
+            document.getElementById('themeToggle').textContent = newTheme === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode';
+        }
+    </script>
+</body>
+</html>
