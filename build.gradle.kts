@@ -7,4 +7,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.compose.multiplatform) apply false
     alias(libs.plugins.sqldelight) apply false
+    alias(libs.plugins.google.devtools.ksp) apply false
+    alias(libs.plugins.hilt) apply false
 }
