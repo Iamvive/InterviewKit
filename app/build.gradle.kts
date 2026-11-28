@@ -40,6 +40,12 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets {
+        getByName("main") {
+            java.srcDirs("src/main/java", "build/generated/ksp/debug/java")
+            kotlin.srcDirs("src/main/java", "build/generated/ksp/debug/kotlin")
+        }
+    }
 }
 
 dependencies {
